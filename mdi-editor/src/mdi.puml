@@ -1,0 +1,80 @@
+@startuml
+skinparam style strictuml
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam dpi 180
+
+package "Experiment 3: MDI Text Editor" {
+
+    class SimpleMDIExample {
+        -- Fields --
+        - javax.swing.JDesktopPane desktopPane
+        - int documentCount
+
+        --
+        -- Constructor --
+        + SimpleMDIExample()
+
+        --
+        -- File Operations --
+        + void newDocument()
+        + void openDocument()
+        + void saveDocument()
+        + void saveDocumentAs()
+
+        --
+        -- Edit Operations --
+        + void cut()
+        + void copy()
+        + void paste()
+        + void selectAll()
+
+        --
+        -- Window Layout --
+        + void cascadeWindows()
+        + void tileWindowsHorizontally()
+        + void tileWindowsVertically()
+
+        --
+        -- Helper --
+        - DocumentFrame getActiveDocument()
+        + static void main(String[] args)
+    }
+
+    class DocumentFrame {
+        -- Fields --
+        - javax.swing.JTextArea textArea
+        - java.io.File currentFile
+        - boolean modified
+        - boolean isNewFile
+
+        --
+        -- Constructor --
+        + DocumentFrame(String title)
+
+        --
+        -- File IO --
+        + void load(java.io.File file)
+        + void save()
+        + void saveAs(java.io.File file)
+
+        --
+        -- State Management --
+        + boolean isModified()
+        + void setModified(boolean flag)
+        + boolean promptToSaveIfNeeded()
+
+        --
+        -- Text Format (if implemented) --
+        + void setBold(boolean enable)
+        + void setItalic(boolean enable)
+        + void setUnderline(boolean enable)
+        + void setAlignment(int align)
+    }
+
+    SimpleMDIExample --> DocumentFrame : manages\n多文档管理
+    DocumentFrame --> javax.swing.JTextArea : has\n文本内容
+}
+
+@enduml

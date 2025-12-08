@@ -1,0 +1,113 @@
+@startuml
+skinparam style strictuml
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam dpi 180
+
+package "Experiment 2: Puzzle Game" {
+
+    interface PuzzleListener {
+        + void onSolved()
+    }
+
+    class PuzzleGame {
+        -- Fields --
+        - PuzzlePanel puzzlePanel
+        - java.awt.image.BufferedImage currentImage
+
+        - javax.swing.JComboBox<String> difficultyBox
+        - javax.swing.JLabel timeLabel
+        - javax.swing.JLabel infoLabel
+
+        - String[] builtInImages
+        - int imageIndex
+        - javax.swing.Timer timer
+        - int remainingSeconds
+        - boolean gameRunning
+
+        --
+        -- Constructor --
+        + PuzzleGame()
+
+        --
+        -- UI Construction --
+        - javax.swing.JPanel buildControlPanel()
+
+        --
+        -- Difficulty & Time --
+        - int getSelectedGrid()
+        - int getTimeLimitByGrid(int grid)
+
+        --
+        -- Game Control --
+        - void startNewGameWithImage(java.awt.image.BufferedImage img)
+        - void startTimerForGrid(int grid)
+        - boolean confirmRestartIfRunning()
+
+        --
+        -- Image Switching --
+        - void onStartGame(java.awt.event.ActionEvent e)
+        - void onPrevImage(java.awt.event.ActionEvent e)
+        - void onNextImage(java.awt.event.ActionEvent e)
+        - void onChooseImage(java.awt.event.ActionEvent e)
+
+        --
+        -- Image Loading --
+        - java.awt.image.BufferedImage loadBuiltInImage(String name)
+        - java.awt.image.BufferedImage loadAbsoluteImage(String path)
+
+        --
+        -- PuzzleListener callback --
+        + void onSolved()
+
+        --
+        -- Entry Point --
+        + static void main(String[] args)
+    }
+
+    class PuzzlePanel {
+        -- Fields --
+        - int gridSize
+        - int pieceWidth
+        - int pieceHeight
+        - java.util.ArrayList<PuzzlePiece> pieces
+        - PuzzleListener listener
+        - PuzzlePiece dragSource
+        - static final int PANEL_SIZE
+
+        --
+        -- Constructor & Reset --
+        + PuzzlePanel(java.awt.image.BufferedImage originalImage, int gridSize, PuzzleListener listener)
+        + void resetWithImage(java.awt.image.BufferedImage img, int gridSize)
+
+        --
+        -- Puzzle Logic --
+        + void shuffle()
+        - void redraw()
+        - void swapPieces(PuzzlePiece a, PuzzlePiece b)
+        - boolean checkWin()
+
+        --
+        -- Image Processing --
+        - java.awt.image.BufferedImage scaleToSquare(java.awt.image.BufferedImage src, int size)
+        - void cutImage(java.awt.image.BufferedImage image)
+    }
+
+    class PuzzlePiece {
+        -- Fields --
+        + int correctIndex
+        + int currentIndex
+
+        --
+        -- Constructor --
+        + PuzzlePiece(javax.swing.ImageIcon icon, int correctIndex, int currentIndex)
+    }
+
+    PuzzleGame --> PuzzlePanel : contains\n持有拼图面板
+    PuzzlePanel --> PuzzlePiece : contains\n管理拼图块
+    PuzzlePanel ..> PuzzleListener : notifies\n完成回调
+    PuzzleGame ..|> PuzzleListener : implements
+}
+
+@enduml

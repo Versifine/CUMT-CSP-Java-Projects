@@ -1,0 +1,91 @@
+@startuml
+skinparam style strictuml
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam dpi 180
+
+package "Experiment 1: Calculator" {
+
+    class CalculatorModel {
+        -- State Fields --
+        - String displayText
+        - String historyText
+        - double currentValue
+        - String pendingOp
+        - double memoryValue
+        - boolean startNewNumber
+        - boolean errorState
+
+        --
+        -- Core Input --
+        + void pressDigit(int d)
+        + void pressDot()
+
+        --
+        -- Binary Operations --
+        + void pressOperator(String op)
+        + void pressEqual()
+
+        --
+        -- Unary Operations --
+        + void pressUnary(String type)
+        + void pressPercent()
+        + void pressNegate()
+
+        --
+        -- Edit Controls --
+        + void pressBackspace()
+        + void pressC()
+        + void pressCE()
+
+        --
+        -- Memory Operations --
+        + void pressMC()
+        + void pressMR()
+        + void pressMPlus()
+        + void pressMMinus()
+        + void pressMS()
+
+        --
+        -- Query Display --
+        + String getDisplayText()
+        + String getHistoryText()
+
+        --
+        -- Internal Helpers --
+        - double applyOp(double a, double b, String op)
+        - String formatNumber(double v)
+        - void setError()
+    }
+
+    class MyCalculator {
+        -- GUI Fields --
+        - javax.swing.JLabel displayLabel
+        - javax.swing.JLabel historyLabel
+        - javax.swing.JPanel buttonPanel
+        - javax.swing.JPanel memoryPanel
+        - CalculatorModel model
+
+        --
+        -- Initialization --
+        + MyCalculator()
+        - void initUI()
+        - void initDisplayArea()
+        - void initMemoryButtons()
+        - void initMainButtons()
+
+        --
+        -- Button Factory --
+        - javax.swing.JButton createButton(String text, String action)
+
+        --
+        -- Event Handling --
+        + void actionPerformed(java.awt.event.ActionEvent e)
+        - void updateDisplayFromModel()
+    }
+
+    MyCalculator --> CalculatorModel : uses\n调用运算核心
+}
+
+@enduml

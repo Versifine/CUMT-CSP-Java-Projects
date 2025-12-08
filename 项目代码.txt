@@ -1,0 +1,1435 @@
+# Culculator
+
+calculator/src/CalculatorModel.java
+
+public class CalculatorModel {
+
+    private String displayText = "0";
+    private String historyText = "";
+
+    private double currentValue = 0;      
+    private double memoryValue = 0;       
+    private String pendingOp = null;      
+    private boolean startNewNumber = true;
+    private boolean errorState = false;
+
+    public void pressDigit(char d) {
+        if (errorState) clearAllInternal();
+
+        if (startNewNumber) {
+            displayText = "";
+            startNewNumber = false;
+        }
+        if ("0".equals(displayText)) {
+            displayText = String.valueOf(d);
+        } else {
+            displayText += d;
+        }
+    }
+
+    public void pressDot() {
+        if (errorState) clearAllInternal();
+
+        if (startNewNumber) {
+            displayText = "0";
+            startNewNumber = false;
+        }
+        if (!displayText.contains(".")) {
+            displayText += ".";
+        }
+    }
+
+    public void pressSign() {
+        if (errorState) return;
+        if ("0".equals(displayText) || "错误".equals(displayText)) return;
+        if (displayText.startsWith("-")) {
+            displayText = displayText.substring(1);
+        } else {
+            displayText = "-" + displayText;
+        }
+    }
+
+    public void pressOperator(String rawOp) {
+        if (errorState) return;
+
+        double value = getDisplayValue();
+        if (pendingOp == null) {
+            currentValue = value;
+        } else if (!startNewNumber) {
+            currentValue = applyOp(pendingOp, currentValue, value);
+        }
+
+        pendingOp = normalizeOp(rawOp);
+        startNewNumber = true;
+
+        historyText = formatNumber(currentValue) + " " + displayOpSymbol(rawOp);
+        displayText = formatNumber(currentValue);
+    }
+
+    public void pressEqual() {
+        if (errorState || pendingOp == null) return;
+
+        double right = getDisplayValue();
+        double left = currentValue;
+        currentValue = applyOp(pendingOp, currentValue, right);
+
+        historyText = formatNumber(left) + " " +
+                displayOpSymbolByNormalized(pendingOp) + " " +
+                formatNumber(right) + " =";
+
+        displayText = formatNumber(currentValue);
+        pendingOp = null;
+        startNewNumber = true;
+    }
+
+    public void pressC() {
+        clearAllInternal();
+    }
+
+    public void pressCE() {
+        if (errorState) {
+            clearAllInternal();
+        } else {
+            displayText = "0";
+            startNewNumber = true;
+        }
+    }
+
+    public void pressBackspace() {
+        if (errorState || startNewNumber) return;
+        if (displayText.length() <= 1 || (displayText.length() == 2 && displayText.startsWith("-"))) {
+            displayText = "0";
+            startNewNumber = true;
+        } else {
+            displayText = displayText.substring(0, displayText.length() - 1);
+        }
+    }
+
+    public void pressUnary(String type) {
+        if (errorState) return;
+        double v = getDisplayValue();
+
+        switch (type) {
+            case "reciprocal" -> {
+                if (Math.abs(v) < 1e-12) {
+                    setError();
+                    return;
+                }
+                double res = 1.0 / v;
+                historyText = "1 / (" + formatNumber(v) + ")";
+                displayText = formatNumber(res);
+            }
+            case "square" -> {
+                double res = v * v;
+                historyText = "sqr(" + formatNumber(v) + ")";
+                displayText = formatNumber(res);
+            }
+            case "sqrt" -> {
+                if (v < 0) {
+                    setError();
+                    return;
+                }
+                double res = Math.sqrt(v);
+                historyText = "√(" + formatNumber(v) + ")";
+                displayText = formatNumber(res);
+            }
+        }
+        startNewNumber = true;
+    }
+
+    public void pressPercent() {
+        if (errorState || pendingOp == null) return;
+        double base = currentValue;
+        double p = getDisplayValue();
+        double res = base * p / 100.0;
+        historyText = formatNumber(base) + " " +
+                displayOpSymbolByNormalized(pendingOp) + " " +
+                formatNumber(p) + "%";
+        displayText = formatNumber(res);
+        startNewNumber = true;
+    }
+
+    public void pressMC() {
+        memoryValue = 0.0;
+    }
+
+    public void pressMR() {
+        if (errorState) return;
+        displayText = formatNumber(memoryValue);
+        startNewNumber = true;
+    }
+
+    public void pressMPlus() {
+        if (errorState) return;
+        memoryValue += getDisplayValue();
+    }
+
+    public void pressMMinus() {
+        if (errorState) return;
+        memoryValue -= getDisplayValue();
+    }
+
+    public void pressMS() {
+        if (errorState) return;
+        memoryValue = getDisplayValue();
+    }
+
+    public String getDisplayText() {
+        return displayText;
+    }
+
+    public String getHistoryText() {
+        return historyText;
+    }
+
+    private void clearAllInternal() {
+        currentValue = 0;
+        memoryValue = 0;
+        pendingOp = null;
+        startNewNumber = true;
+        errorState = false;
+        displayText = "0";
+        historyText = "";
+    }
+
+    private double getDisplayValue() {
+        if ("错误".equals(displayText)) return 0;
+        return Double.parseDouble(displayText);
+    }
+
+    private String normalizeOp(String s) {
+        return switch (s) {
+            case "−" -> "-";
+            case "×" -> "*";
+            case "÷" -> "/";
+            default -> s;
+        };
+    }
+
+    private String displayOpSymbol(String raw) {
+        return raw;
+    }
+
+    private String displayOpSymbolByNormalized(String op) {
+        return switch (op) {
+            case "-" -> "−";
+            case "*" -> "×";
+            case "/" -> "÷";
+            default -> op;
+        };
+    }
+
+    private String formatNumber(double v) {
+        long lv = (long) v;
+        if (Math.abs(v - lv) < 1e-10) {
+            return String.valueOf(lv);
+        } else {
+            return String.valueOf(v);
+        }
+    }
+
+    private void setError() {
+        displayText = "错误";
+        errorState = true;
+    }
+
+    private double applyOp(String op, double a, double b) {
+        return switch (op) {
+            case "+" -> a + b;
+            case "-" -> a - b;
+            case "*" -> a * b;
+            case "/" -> {
+                if (Math.abs(b) < 1e-12) {
+                    setError();
+                    yield 0;
+                }
+                double r = a / b;
+                if (Double.isNaN(r) || Double.isInfinite(r)) {
+                    setError();
+                    yield 0;
+                }
+                yield r;
+            }
+            default -> b;
+        };
+    }
+}
+
+calculator/src/MyCalculator.java
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+
+public class MyCalculator extends JFrame implements ActionListener {
+
+    private JLabel historyLabel;
+    private JLabel displayLabel;
+
+    private final CalculatorModel model = new CalculatorModel();
+
+    public MyCalculator() {
+        initUI();
+    }
+
+    private void initUI() {
+        setTitle("计算器");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(360, 560);
+        setLocationRelativeTo(null);
+
+        JPanel root = new JPanel(new BorderLayout(8, 8));
+        root.setBorder(new EmptyBorder(10, 10, 10, 10));
+        root.setBackground(new Color(24, 24, 24));
+
+        historyLabel = new JLabel("", SwingConstants.RIGHT);
+        historyLabel.setForeground(new Color(180, 180, 180));
+        historyLabel.setFont(new Font("Segoe UI", Font.PLAIN, 16));
+
+        displayLabel = new JLabel("0", SwingConstants.RIGHT);
+        displayLabel.setForeground(Color.WHITE);
+        displayLabel.setFont(new Font("Segoe UI", Font.PLAIN, 40));
+
+        JPanel displayPanel = new JPanel(new BorderLayout());
+        displayPanel.setOpaque(false);
+        displayPanel.setBorder(new EmptyBorder(10, 10, 20, 10));
+        displayPanel.add(historyLabel, BorderLayout.NORTH);
+        displayPanel.add(displayLabel, BorderLayout.SOUTH);
+
+        JPanel memoryPanel = new JPanel(new GridLayout(1, 5, 6, 0));
+        memoryPanel.setOpaque(false);
+        addMemoryButton(memoryPanel, "MC");
+        addMemoryButton(memoryPanel, "MR");
+        addMemoryButton(memoryPanel, "M+");
+        addMemoryButton(memoryPanel, "M-");
+        addMemoryButton(memoryPanel, "MS");
+
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.setOpaque(false);
+        topPanel.add(displayPanel, BorderLayout.NORTH);
+        topPanel.add(memoryPanel, BorderLayout.SOUTH);
+
+        JPanel buttonPanel = new JPanel(new GridLayout(6, 4, 6, 6));
+        buttonPanel.setOpaque(false);
+
+        addMainButton(buttonPanel, "%", ButtonType.OP);
+        addMainButton(buttonPanel, "CE", ButtonType.OP);
+        addMainButton(buttonPanel, "C", ButtonType.OP);
+        addMainButton(buttonPanel, "⌫", ButtonType.OP);
+
+        addMainButton(buttonPanel, "1/x", ButtonType.OP);
+        addMainButton(buttonPanel, "x²", ButtonType.OP);
+        addMainButton(buttonPanel, "√", ButtonType.OP);
+        addMainButton(buttonPanel, "÷", ButtonType.OP);
+
+        addMainButton(buttonPanel, "7", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "8", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "9", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "×", ButtonType.OP);
+
+        addMainButton(buttonPanel, "4", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "5", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "6", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "−", ButtonType.OP);
+
+        addMainButton(buttonPanel, "1", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "2", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "3", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "+", ButtonType.OP);
+
+        addMainButton(buttonPanel, "±", ButtonType.OP);
+        addMainButton(buttonPanel, "0", ButtonType.NUMBER);
+        addMainButton(buttonPanel, ".", ButtonType.NUMBER);
+        addMainButton(buttonPanel, "=", ButtonType.EQUAL);
+
+        root.add(topPanel, BorderLayout.NORTH);
+        root.add(buttonPanel, BorderLayout.CENTER);
+
+        setContentPane(root);
+        setVisible(true);
+    }
+
+    private enum ButtonType { NUMBER, OP, EQUAL, MEMORY }
+
+    private JButton createButton(String text, ButtonType type) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+        btn.setFocusPainted(false);
+
+        Color numBg = new Color(70, 70, 70);
+        Color opBg  = new Color(55, 55, 55);
+        Color memBg = new Color(45, 45, 45);
+        Color eqBg  = new Color(0, 170, 255);
+
+        switch (type) {
+            case NUMBER -> {
+                btn.setBackground(numBg);
+                btn.setForeground(Color.WHITE);
+            }
+            case OP -> {
+                btn.setBackground(opBg);
+                btn.setForeground(Color.WHITE);
+            }
+            case MEMORY -> {
+                btn.setBackground(memBg);
+                btn.setForeground(new Color(220, 220, 220));
+                btn.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+            }
+            case EQUAL -> {
+                btn.setBackground(eqBg);
+                btn.setForeground(Color.BLACK);
+                btn.setFont(new Font("Segoe UI", Font.BOLD, 20));
+            }
+        }
+
+        btn.setOpaque(true);
+        btn.setContentAreaFilled(true);
+        btn.setBorder(BorderFactory.createLineBorder(new Color(40, 40, 40)));
+        btn.addActionListener(this);
+        return btn;
+    }
+
+    private void addMainButton(JPanel panel, String text, ButtonType type) {
+        panel.add(createButton(text, type));
+    }
+
+    private void addMemoryButton(JPanel panel, String text) {
+        panel.add(createButton(text, ButtonType.MEMORY));
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        String cmd = e.getActionCommand();
+
+        if (cmd.length() == 1 && cmd.charAt(0) >= '0' && cmd.charAt(0) <= '9') {
+            model.pressDigit(cmd.charAt(0));
+        } else if (".".equals(cmd)) {
+            model.pressDot();
+        } else if ("±".equals(cmd)) {
+            model.pressSign();
+        } else if ("+".equals(cmd) || "−".equals(cmd) || "×".equals(cmd) || "÷".equals(cmd)) {
+            model.pressOperator(cmd);
+        } else {
+            switch (cmd) {
+                case "=" -> model.pressEqual();
+                case "C" -> model.pressC();
+                case "CE" -> model.pressCE();
+                case "⌫" -> model.pressBackspace();
+                case "1/x" -> model.pressUnary("reciprocal");
+                case "x²" -> model.pressUnary("square");
+                case "√" -> model.pressUnary("sqrt");
+                case "%" -> model.pressPercent();
+                case "MC" -> model.pressMC();
+                case "MR" -> model.pressMR();
+                case "M+" -> model.pressMPlus();
+                case "M-" -> model.pressMMinus();
+                case "MS" -> model.pressMS();
+                default -> {}
+            }
+        }
+
+        historyLabel.setText(model.getHistoryText());
+        displayLabel.setText(model.getDisplayText());
+    }
+
+    public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+        } catch (Exception ignored) {
+        }
+        SwingUtilities.invokeLater(MyCalculator::new);
+    }
+}
+
+# Puzzlegame
+
+puzzle-game/src/PuzzleGame.java
+
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.net.URL;
+
+public class PuzzleGame extends JFrame implements PuzzlePanel.PuzzleListener {
+
+    private PuzzlePanel puzzlePanel;
+    private BufferedImage currentImage;
+
+    private JComboBox<String> difficultyBox;
+    private JLabel timeLabel;
+    private JLabel infoLabel;
+
+    private final String[] builtInImages = {
+            "puzzleTheBocchi.jpg",
+            "puzzleTheAmamiya_Mao.jpg",
+            "puzzleTheAnon.png"
+    };
+    private int imageIndex = 0;
+
+    private Timer timer;
+    private int remainingSeconds = 0;
+    private boolean gameRunning = false;
+
+    public PuzzleGame() {
+        setTitle("拼图游戏 myPuzzle");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout(5, 5));
+
+        currentImage = loadBuiltInImage(builtInImages[imageIndex]);
+        if (currentImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "未找到内置图片，请将图片放在程序同级目录下的 resources 文件夹中！");
+            System.exit(0);
+        }
+
+        JPanel controlPanel = buildControlPanel();
+        add(controlPanel, BorderLayout.NORTH);
+
+        puzzlePanel = new PuzzlePanel(currentImage, getSelectedGrid(), this);
+        add(puzzlePanel, BorderLayout.CENTER);
+
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+        bottomPanel.setBackground(new Color(245, 245, 245));
+
+        infoLabel = new JLabel("选择难度和图片，点击“开始挑战”开始游戏。");
+        bottomPanel.add(infoLabel, BorderLayout.WEST);
+
+        timeLabel = new JLabel("剩余时间：0 s", SwingConstants.RIGHT);
+        bottomPanel.add(timeLabel, BorderLayout.EAST);
+
+        add(bottomPanel, BorderLayout.SOUTH);
+
+        pack();
+        setLocationRelativeTo(null);
+        setVisible(true);
+    }
+
+    private JPanel buildControlPanel() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+
+        panel.add(new JLabel("难度："));
+        difficultyBox = new JComboBox<>(new String[]{"3×3", "4×4", "5×5"});
+        panel.add(difficultyBox);
+
+        JButton prevImgBtn = new JButton("上一张");
+        JButton nextImgBtn = new JButton("下一张");
+        JButton chooseImgBtn = new JButton("选择图片");
+        JButton startBtn = new JButton("开始挑战");
+
+        prevImgBtn.addActionListener(this::onPrevImage);
+        nextImgBtn.addActionListener(this::onNextImage);
+        chooseImgBtn.addActionListener(this::onChooseImage);
+        startBtn.addActionListener(this::onStartGame);
+
+        panel.add(prevImgBtn);
+        panel.add(nextImgBtn);
+        panel.add(chooseImgBtn);
+        panel.add(startBtn);
+
+        return panel;
+    }
+
+    private int getSelectedGrid() {
+        String sel = (String) difficultyBox.getSelectedItem();
+        if (sel == null) return 3;
+        if (sel.startsWith("3")) return 3;
+        if (sel.startsWith("4")) return 4;
+        if (sel.startsWith("5")) return 5;
+        return 3;
+    }
+
+    private int getTimeLimitByGrid(int grid) {
+        return switch (grid) {
+            case 3 -> 120;
+            case 4 -> 180;
+            case 5 -> 240;
+            default -> 120;
+        };
+    }
+
+    private void onStartGame(ActionEvent e) {
+        startNewGameWithImage(currentImage);
+    }
+
+    private void onPrevImage(ActionEvent e) {
+        if (!confirmRestartIfRunning()) {
+            return;
+        }
+        imageIndex = (imageIndex - 1 + builtInImages.length) % builtInImages.length;
+        BufferedImage img = loadBuiltInImage(builtInImages[imageIndex]);
+        if (img == null) {
+            JOptionPane.showMessageDialog(this, "载入图片失败。");
+            return;
+        }
+        startNewGameWithImage(img);
+    }
+
+    private void onNextImage(ActionEvent e) {
+        if (!confirmRestartIfRunning()) {
+            return;
+        }
+        imageIndex = (imageIndex + 1) % builtInImages.length;
+        BufferedImage img = loadBuiltInImage(builtInImages[imageIndex]);
+        if (img == null) {
+            JOptionPane.showMessageDialog(this, "载入图片失败。");
+            return;
+        }
+        startNewGameWithImage(img);
+    }
+
+    private void onChooseImage(ActionEvent e) {
+        if (!confirmRestartIfRunning()) {
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("选择一张图片作为拼图");
+        int result = chooser.showOpenDialog(this);
+        if (result == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            BufferedImage img = loadAbsoluteImage(file.getAbsolutePath());
+            if (img != null) {
+                startNewGameWithImage(img);
+            } else {
+                JOptionPane.showMessageDialog(this, "加载图片失败。");
+            }
+        }
+    }
+
+    private boolean confirmRestartIfRunning() {
+        if (!gameRunning) {
+            return true;
+        }
+        int opt = JOptionPane.showConfirmDialog(
+                this,
+                "当前游戏尚未结束，切换图片将重新开始，是否继续？",
+                "确认切换图片",
+                JOptionPane.YES_NO_OPTION
+        );
+        return opt == JOptionPane.YES_OPTION;
+    }
+
+    private void startNewGameWithImage(BufferedImage img) {
+        if (img == null) return;
+        currentImage = img;
+        int grid = getSelectedGrid();
+
+        puzzlePanel.resetWithImage(currentImage, grid);
+        startTimerForGrid(grid);
+
+        gameRunning = true;
+        infoLabel.setText("挑战中：请在限定时间内完成拼图。");
+    }
+
+    private void startTimerForGrid(int grid) {
+        if (timer != null) {
+            timer.stop();
+        }
+        remainingSeconds = getTimeLimitByGrid(grid);
+        timeLabel.setText("剩余时间：" + remainingSeconds + " s");
+
+        timer = new Timer(1000, e -> {
+            remainingSeconds--;
+            timeLabel.setText("剩余时间：" + remainingSeconds + " s");
+            if (remainingSeconds <= 0) {
+                timer.stop();
+                gameRunning = false;
+                infoLabel.setText("挑战失败：时间用尽。");
+                JOptionPane.showMessageDialog(this, "时间到，挑战失败！");
+            }
+        });
+        timer.start();
+    }
+
+    private BufferedImage loadBuiltInImage(String name) {
+        try {
+                        File file1 = new File("resources", name);
+            if (file1.exists()) {
+                return ImageIO.read(file1);
+            }
+
+            File file2 = new File(name);
+            if (file2.exists()) {
+                return ImageIO.read(file2);
+            }
+
+            URL url = getClass().getResource("/" + name);
+            if (url != null) {
+                return ImageIO.read(url);
+            }
+
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private BufferedImage loadAbsoluteImage(String path) {
+        try {
+            return ImageIO.read(new File(path));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    public void onSolved() {
+        if (timer != null) {
+            timer.stop();
+        }
+        gameRunning = false;
+        infoLabel.setText("挑战成功！");
+        JOptionPane.showMessageDialog(this, "恭喜，你在限定时间内完成了拼图！");
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(PuzzleGame::new);
+    }
+}
+
+puzzle-game/src/PuzzlePanel.java
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Collections;
+
+public class PuzzlePanel extends JPanel {
+
+    public interface PuzzleListener {
+        void onSolved();
+    }
+
+    private int gridSize;
+    private int pieceWidth;
+    private int pieceHeight;
+    private final ArrayList<PuzzlePiece> pieces = new ArrayList<>();
+    private final PuzzleListener listener;
+
+    private PuzzlePiece dragSource = null;
+
+    private static final int PANEL_SIZE = 450;
+
+    public PuzzlePanel(BufferedImage originalImage, int gridSize, PuzzleListener listener) {
+        this.gridSize = gridSize;
+        this.listener = listener;
+        setLayout(new GridLayout(gridSize, gridSize, 0, 0));
+        setPreferredSize(new Dimension(PANEL_SIZE, PANEL_SIZE));
+
+        BufferedImage scaled = scaleToSquare(originalImage, PANEL_SIZE);
+        cutImage(scaled);
+        shuffle();
+        redraw();
+    }
+
+    public void resetWithImage(BufferedImage img, int gridSize) {
+        this.gridSize = gridSize;
+        pieces.clear();
+        removeAll();
+        setLayout(new GridLayout(gridSize, gridSize, 0, 0));
+        BufferedImage scaled = scaleToSquare(img, PANEL_SIZE);
+        cutImage(scaled);
+        shuffle();
+        redraw();
+    }
+
+    public void shuffle() {
+        Collections.shuffle(pieces);
+        for (int i = 0; i < pieces.size(); i++) {
+            pieces.get(i).currentIndex = i;
+        }
+    }
+
+    private BufferedImage scaleToSquare(BufferedImage src, int size) {
+        BufferedImage dst = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = dst.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.drawImage(src, 0, 0, size, size, null);
+        g2.dispose();
+        return dst;
+    }
+
+    private void cutImage(BufferedImage image) {
+        pieces.clear();
+        pieceWidth = image.getWidth() / gridSize;
+        pieceHeight = image.getHeight() / gridSize;
+
+        int index = 0;
+        for (int y = 0; y < gridSize; y++) {
+            for (int x = 0; x < gridSize; x++) {
+                BufferedImage sub = image.getSubimage(
+                        x * pieceWidth,
+                        y * pieceHeight,
+                        pieceWidth,
+                        pieceHeight
+                );
+                ImageIcon icon = new ImageIcon(sub);
+                PuzzlePiece piece = new PuzzlePiece(icon, index, index);
+
+                piece.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mousePressed(MouseEvent e) {
+                        dragSource = piece;
+                        piece.setBorder(BorderFactory.createLineBorder(Color.RED, 2));
+                    }
+
+                    @Override
+                    public void mouseReleased(MouseEvent e) {
+                        if (dragSource == null) return;
+
+                        Point panelPoint = SwingUtilities.convertPoint(
+                                piece,
+                                e.getPoint(),
+                                PuzzlePanel.this
+                        );
+                        Component targetComp = PuzzlePanel.this.getComponentAt(panelPoint);
+                        if (targetComp instanceof PuzzlePiece targetPiece) {
+                            swapPieces(dragSource, targetPiece);
+                            redraw();
+                            if (checkWin()) {
+                                if (listener != null) {
+                                    listener.onSolved();
+                                }
+                                JOptionPane.showMessageDialog(PuzzlePanel.this, "拼图完成！");
+                            }
+                        }
+                        dragSource.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
+                        dragSource = null;
+                    }
+                });
+
+                pieces.add(piece);
+                index++;
+            }
+        }
+    }
+
+    private void redraw() {
+        removeAll();
+        for (PuzzlePiece p : pieces) {
+            add(p);
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void swapPieces(PuzzlePiece a, PuzzlePiece b) {
+        if (a == b) return;
+        int idxA = a.currentIndex;
+        int idxB = b.currentIndex;
+
+        a.currentIndex = idxB;
+        b.currentIndex = idxA;
+
+        Collections.swap(pieces, idxA, idxB);
+    }
+
+    private boolean checkWin() {
+        for (PuzzlePiece p : pieces) {
+            if (p.currentIndex != p.correctIndex) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+puzzle-game/src/PuzzlePiece.java
+
+import javax.swing.*;
+import java.awt.*;
+
+public class PuzzlePiece extends JLabel {
+    public int correctIndex;
+    public int currentIndex;
+
+    public PuzzlePiece(ImageIcon icon, int correctIndex, int currentIndex) {
+        super(icon);
+        this.correctIndex = correctIndex;
+        this.currentIndex = currentIndex;
+        setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
+        setOpaque(true);
+        setBackground(Color.BLACK);
+    }
+}
+
+# Mdieditor
+
+mdi-editor/src/DocumentInternalFrame.java
+
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.StyledDocument;
+import javax.swing.undo.CannotRedoException;
+import javax.swing.undo.CannotUndoException;
+import javax.swing.undo.UndoManager;
+import java.awt.*;
+import java.io.*;
+
+public class DocumentInternalFrame extends JInternalFrame {
+
+    private final JTextPane textPane;
+    private File currentFile;
+    private boolean modified = false;
+    private boolean isNewFile = true;
+
+    private static int untitledCount = 1;
+
+    private final UndoManager undoManager = new UndoManager();
+
+    public DocumentInternalFrame() {
+        this(null);
+    }
+
+    public DocumentInternalFrame(File file) {
+        super("", true, true, true, true);
+        textPane = new JTextPane();
+        setLayout(new BorderLayout());
+        add(new JScrollPane(textPane), BorderLayout.CENTER);
+
+        textPane.getDocument().addUndoableEditListener(undoManager);
+
+        if (file != null) {
+            loadFromFile(file);
+            isNewFile = false;
+        } else {
+            setTitle("未命名" + (untitledCount++));
+            isNewFile = true;
+        }
+
+        textPane.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { setModified(true); }
+            @Override public void removeUpdate(DocumentEvent e) { setModified(true); }
+            @Override public void changedUpdate(DocumentEvent e) { setModified(true); }
+        });
+
+        setSize(400, 300);
+        setVisible(true);
+    }
+
+    public JTextPane getTextPane() {
+        return textPane;
+    }
+
+    public StyledDocument getStyledDocument() {
+        return textPane.getStyledDocument();
+    }
+
+    public File getCurrentFile() {
+        return currentFile;
+    }
+
+    public boolean isModified() {
+        return modified;
+    }
+
+    public void setModified(boolean m) {
+        modified = m;
+        updateTitle();
+    }
+
+    public void setCurrentFile(File file) {
+        currentFile = file;
+        if (file != null) {
+            isNewFile = false;
+        }
+        updateTitle();
+    }
+
+    private void updateTitle() {
+        String base;
+        if (currentFile != null) {
+            base = currentFile.getName();
+        } else {
+            base = getTitle();
+            if (base == null || base.isEmpty()) {
+                base = "未命名";
+            }
+        }
+        if (modified) {
+            setTitle("* " + base);
+        } else {
+            setTitle(base);
+        }
+    }
+
+        public void loadFromFile(File file) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), "UTF-8"))) {
+            textPane.setText("");
+            String line;
+            StringBuilder sb = new StringBuilder();
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append(System.lineSeparator());
+            }
+            textPane.setText(sb.toString());
+            currentFile = file;
+            modified = false;
+            isNewFile = false;
+            undoManager.discardAllEdits();
+            updateTitle();
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "打开文件失败: " + e.getMessage());
+        }
+    }
+
+        public boolean save() {
+        if (currentFile == null) {
+            return false;
+        }
+        return saveAs(currentFile);
+    }
+
+        public boolean saveAs(File file) {
+        try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+                new FileOutputStream(file), "UTF-8"))) {
+            writer.write(textPane.getText());
+            setCurrentFile(file);
+            modified = false;
+            undoManager.discardAllEdits();
+            updateTitle();
+            return true;
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "保存文件失败: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean promptToSaveIfNeeded(Component parent) {
+        if (!modified) return true;
+        int result = JOptionPane.showConfirmDialog(parent,
+                "文档已修改，是否保存？",
+                "提示",
+                JOptionPane.YES_NO_CANCEL_OPTION);
+        if (result == JOptionPane.CANCEL_OPTION) return false;
+        if (result == JOptionPane.YES_OPTION) {
+            if (currentFile == null) {
+                JFileChooser chooser = new JFileChooser();
+                int opt = chooser.showSaveDialog(parent);
+                if (opt == JFileChooser.APPROVE_OPTION) {
+                    return saveAs(chooser.getSelectedFile());
+                } else {
+                    return false;
+                }
+            } else {
+                return save();
+            }
+        }
+        return true;
+    }
+
+        public void undo() {
+        try {
+            if (undoManager.canUndo()) {
+                undoManager.undo();
+            }
+        } catch (CannotUndoException ignored) {}
+    }
+
+    public void redo() {
+        try {
+            if (undoManager.canRedo()) {
+                undoManager.redo();
+            }
+        } catch (CannotRedoException ignored) {}
+    }
+
+    public boolean canUndo() {
+        return undoManager.canUndo();
+    }
+
+    public boolean canRedo() {
+        return undoManager.canRedo();
+    }
+
+    public boolean isNewFile() {
+        return isNewFile;
+    }
+}
+
+mdi-editor/src/SimpleMDIEditor.java
+
+import javax.swing.*;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.io.File;
+
+public class SimpleMDIEditor extends JFrame {
+
+    private final JDesktopPane desktopPane = new JDesktopPane();
+
+    public SimpleMDIEditor() {
+        setTitle("多文档文本编辑器 SimpleMDIExample");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(900, 600);
+        setLocationRelativeTo(null);
+
+        setLayout(new BorderLayout());
+        add(desktopPane, BorderLayout.CENTER);
+
+        setJMenuBar(createMenuBar());
+
+        setVisible(true);
+    }
+
+    private JMenuBar createMenuBar() {
+        JMenuBar bar = new JMenuBar();
+
+                JMenu fileMenu = new JMenu("文件");
+        fileMenu.add(new JMenuItem(new AbstractAction("新建") {
+            @Override public void actionPerformed(ActionEvent e) {
+                createNewDocument();
+            }
+        }));
+        fileMenu.add(new JMenuItem(new AbstractAction("打开...") {
+            @Override public void actionPerformed(ActionEvent e) {
+                openDocument();
+            }
+        }));
+        fileMenu.add(new JMenuItem(new AbstractAction("保存") {
+            @Override public void actionPerformed(ActionEvent e) {
+                saveDocument();
+            }
+        }));
+        fileMenu.add(new JMenuItem(new AbstractAction("另存为...") {
+            @Override public void actionPerformed(ActionEvent e) {
+                saveDocumentAs();
+            }
+        }));
+        fileMenu.addSeparator();
+        fileMenu.add(new JMenuItem(new AbstractAction("退出") {
+            @Override public void actionPerformed(ActionEvent e) {
+                exitApplication();
+            }
+        }));
+
+                JMenu editMenu = new JMenu("编辑");
+        editMenu.add(new JMenuItem(new AbstractAction("撤销") {
+            @Override public void actionPerformed(ActionEvent e) {
+                DocumentInternalFrame f = getCurrentFrame();
+                if (f != null) f.undo();
+            }
+        }));
+        editMenu.add(new JMenuItem(new AbstractAction("重做") {
+            @Override public void actionPerformed(ActionEvent e) {
+                DocumentInternalFrame f = getCurrentFrame();
+                if (f != null) f.redo();
+            }
+        }));
+        editMenu.addSeparator();
+                editMenu.add(new JMenuItem(new AbstractAction("剪切") {
+            @Override public void actionPerformed(ActionEvent e) {
+                DocumentInternalFrame f = getCurrentFrame();
+                if (f != null) f.getTextPane().cut();
+            }
+        }));
+        editMenu.add(new JMenuItem(new AbstractAction("复制") {
+            @Override public void actionPerformed(ActionEvent e) {
+                DocumentInternalFrame f = getCurrentFrame();
+                if (f != null) f.getTextPane().copy();
+            }
+        }));
+        editMenu.add(new JMenuItem(new AbstractAction("粘贴") {
+            @Override public void actionPerformed(ActionEvent e) {
+                DocumentInternalFrame f = getCurrentFrame();
+                if (f != null) f.getTextPane().paste();
+            }
+        }));
+        editMenu.add(new JMenuItem(new AbstractAction("全选") {
+            @Override public void actionPerformed(ActionEvent e) {
+                DocumentInternalFrame f = getCurrentFrame();
+                if (f != null) f.getTextPane().selectAll();
+            }
+        }));
+        editMenu.addSeparator();
+                editMenu.add(new JMenuItem(new AbstractAction("查找...") {
+            @Override public void actionPerformed(ActionEvent e) {
+                showFindDialog();
+            }
+        }));
+        editMenu.add(new JMenuItem(new AbstractAction("替换...") {
+            @Override public void actionPerformed(ActionEvent e) {
+                showReplaceDialog();
+            }
+        }));
+
+                JMenu formatMenu = new JMenu("格式");
+
+        formatMenu.add(new JMenuItem(new AbstractAction("粗体") {
+            @Override public void actionPerformed(ActionEvent e) {
+                applyTextStyle(TextStyle.BOLD);
+            }
+        }));
+        formatMenu.add(new JMenuItem(new AbstractAction("斜体") {
+            @Override public void actionPerformed(ActionEvent e) {
+                applyTextStyle(TextStyle.ITALIC);
+            }
+        }));
+        formatMenu.add(new JMenuItem(new AbstractAction("下划线") {
+            @Override public void actionPerformed(ActionEvent e) {
+                applyTextStyle(TextStyle.UNDERLINE);
+            }
+        }));
+        formatMenu.addSeparator();
+                formatMenu.add(new JMenuItem(new AbstractAction("左对齐") {
+            @Override public void actionPerformed(ActionEvent e) {
+                applyAlignment(StyleConstants.ALIGN_LEFT);
+            }
+        }));
+        formatMenu.add(new JMenuItem(new AbstractAction("居中") {
+            @Override public void actionPerformed(ActionEvent e) {
+                applyAlignment(StyleConstants.ALIGN_CENTER);
+            }
+        }));
+        formatMenu.add(new JMenuItem(new AbstractAction("右对齐") {
+            @Override public void actionPerformed(ActionEvent e) {
+                applyAlignment(StyleConstants.ALIGN_RIGHT);
+            }
+        }));
+
+                JMenu windowMenu = new JMenu("窗口");
+        windowMenu.add(new JMenuItem(new AbstractAction("层叠") {
+            @Override public void actionPerformed(ActionEvent e) {
+                cascadeWindows();
+            }
+        }));
+        windowMenu.add(new JMenuItem(new AbstractAction("水平平铺") {
+            @Override public void actionPerformed(ActionEvent e) {
+                tileWindowsHorizontally();
+            }
+        }));
+        windowMenu.add(new JMenuItem(new AbstractAction("垂直平铺") {
+            @Override public void actionPerformed(ActionEvent e) {
+                tileWindowsVertically();
+            }
+        }));
+
+        bar.add(fileMenu);
+        bar.add(editMenu);
+        bar.add(formatMenu);
+        bar.add(windowMenu);
+
+        return bar;
+    }
+
+    private enum TextStyle { BOLD, ITALIC, UNDERLINE }
+
+    private void applyTextStyle(TextStyle style) {
+        DocumentInternalFrame frame = getCurrentFrame();
+        if (frame == null) return;
+
+        var textPane = frame.getTextPane();
+        int start = textPane.getSelectionStart();
+        int end = textPane.getSelectionEnd();
+        if (start == end) return;
+
+        SimpleAttributeSet attr = new SimpleAttributeSet();
+        switch (style) {
+            case BOLD -> StyleConstants.setBold(attr, true);
+            case ITALIC -> StyleConstants.setItalic(attr, true);
+            case UNDERLINE -> StyleConstants.setUnderline(attr, true);
+        }
+        frame.getStyledDocument().setCharacterAttributes(start, end - start, attr, false);
+    }
+
+        private void applyAlignment(int alignment) {
+        DocumentInternalFrame frame = getCurrentFrame();
+        if (frame == null) return;
+
+        var textPane = frame.getTextPane();
+        int start = textPane.getSelectionStart();
+        int end = textPane.getSelectionEnd();
+        if (start == end) {
+            start = textPane.getCaretPosition();
+            end = start;
+        }
+
+        SimpleAttributeSet attr = new SimpleAttributeSet();
+        StyleConstants.setAlignment(attr, alignment);
+        frame.getStyledDocument().setParagraphAttributes(start, end - start, attr, false);
+    }
+
+        private void createNewDocument() {
+        DocumentInternalFrame frame = new DocumentInternalFrame();
+        desktopPane.add(frame);
+        try {
+            frame.setSelected(true);
+        } catch (Exception ignored) {}
+    }
+
+        private void openDocument() {
+        JFileChooser chooser = new JFileChooser();
+        int result = chooser.showOpenDialog(this);
+        if (result == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            DocumentInternalFrame frame = new DocumentInternalFrame(file);
+            desktopPane.add(frame);
+            try {
+                frame.setSelected(true);
+            } catch (Exception ignored) {}
+        }
+    }
+
+        private void saveDocument() {
+        DocumentInternalFrame frame = getCurrentFrame();
+        if (frame == null) return;
+
+        if (!frame.save()) {
+            saveDocumentAs();
+        }
+    }
+
+        private void saveDocumentAs() {
+        DocumentInternalFrame frame = getCurrentFrame();
+        if (frame == null) return;
+
+        JFileChooser chooser = new JFileChooser();
+        int result = chooser.showSaveDialog(this);
+        if (result == JFileChooser.APPROVE_OPTION) {
+            frame.saveAs(chooser.getSelectedFile());
+        }
+    }
+
+        private DocumentInternalFrame getCurrentFrame() {
+        JInternalFrame f = desktopPane.getSelectedFrame();
+        if (f instanceof DocumentInternalFrame) {
+            return (DocumentInternalFrame) f;
+        }
+        return null;
+    }
+
+        private void exitApplication() {
+        for (JInternalFrame frame : desktopPane.getAllFrames()) {
+            if (frame instanceof DocumentInternalFrame docFrame) {
+                if (!docFrame.promptToSaveIfNeeded(this)) {
+                    return; // 用户取消
+                }
+            }
+        }
+        dispose();
+        System.exit(0);
+    }
+
+        private void cascadeWindows() {
+        JInternalFrame[] frames = desktopPane.getAllFrames();
+        int x = 30, y = 30;
+        int offset = 30;
+        for (JInternalFrame f : frames) {
+            try {
+                f.setIcon(false);
+                f.setMaximum(false);
+            } catch (Exception ignored) {}
+            f.setSize(400, 300);
+            f.setLocation(x, y);
+            x += offset;
+            y += offset;
+        }
+    }
+
+        private void tileWindowsHorizontally() {
+        JInternalFrame[] frames = desktopPane.getAllFrames();
+        if (frames.length == 0) return;
+
+        int count = frames.length;
+        int height = desktopPane.getHeight() / count;
+        int width = desktopPane.getWidth();
+
+        int y = 0;
+        for (JInternalFrame f : frames) {
+            try {
+                f.setIcon(false);
+                f.setMaximum(false);
+            } catch (Exception ignored) {}
+            f.setBounds(0, y, width, height);
+            y += height;
+        }
+    }
+
+        private void tileWindowsVertically() {
+        JInternalFrame[] frames = desktopPane.getAllFrames();
+        if (frames.length == 0) return;
+
+        int count = frames.length;
+        int width = desktopPane.getWidth() / count;
+        int height = desktopPane.getHeight();
+
+        int x = 0;
+        for (JInternalFrame f : frames) {
+            try {
+                f.setIcon(false);
+                f.setMaximum(false);
+            } catch (Exception ignored) {}
+            f.setBounds(x, 0, width, height);
+            x += width;
+        }
+    }
+
+        private void showFindDialog() {
+        DocumentInternalFrame frame = getCurrentFrame();
+        if (frame == null) return;
+
+        String text = JOptionPane.showInputDialog(this, "输入要查找的内容：", "查找", JOptionPane.PLAIN_MESSAGE);
+        if (text == null || text.isEmpty()) return;
+
+        var textPane = frame.getTextPane();
+        String all = textPane.getText();
+        int pos = all.indexOf(text, textPane.getSelectionEnd()); // 从当前选择之后查找
+        if (pos == -1) {
+            pos = all.indexOf(text);
+        }
+        if (pos >= 0) {
+            textPane.requestFocus();
+            textPane.select(pos, pos + text.length());
+        } else {
+            JOptionPane.showMessageDialog(this, "未找到指定内容。");
+        }
+    }
+
+    private void showReplaceDialog() {
+        DocumentInternalFrame frame = getCurrentFrame();
+        if (frame == null) return;
+
+        JPanel panel = new JPanel(new GridLayout(2, 2, 5, 5));
+        JTextField findField = new JTextField();
+        JTextField replaceField = new JTextField();
+        panel.add(new JLabel("查找内容："));
+        panel.add(findField);
+        panel.add(new JLabel("替换为："));
+        panel.add(replaceField);
+
+        int result = JOptionPane.showConfirmDialog(
+                this, panel, "替换",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+        if (result != JOptionPane.OK_OPTION) return;
+
+        String findText = findField.getText();
+        String replaceText = replaceField.getText();
+        if (findText == null || findText.isEmpty()) return;
+
+        var textPane = frame.getTextPane();
+        String all = textPane.getText();
+        if (!all.contains(findText)) {
+            JOptionPane.showMessageDialog(this, "未找到指定内容。");
+            return;
+        }
+        all = all.replace(findText, replaceText);
+        textPane.setText(all);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(SimpleMDIEditor::new);
+    }
+}
